@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cofre local</title>
+<style>
+  :root{
+    --papel:#E9EAE5;
+    --superficie:#FDFDFC;
+    --tinta:#191E23;
+    --tinta-media:#5C646C;
+    --lacre:#7A2E2E;
+    --lacre-claro:#A44B4B;
+    --ardosia:#2F4858;
+    --linha:#C9CBC4;
+    --linha-forte:#A8ABA3;
+    --alerta:#8A5A00;
+    --ok:#2C5F3E;
+    --serif:Georgia,'Iowan Old Style','Times New Roman',serif;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+    --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--papel);
+    color:var(--tinta);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.55;
+    -webkit-text-size-adjust:100%;
+  }
+  .folha{max-width:720px;margin:0 auto;padding:32px 20px 72px;}
+
+  /* ---------- Cabeçalho ---------- */
+  header{border-bottom:2px solid var(--tinta);padding-bottom:20px;margin-bottom:28px;}
+  .sobrescrito{
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--lacre);margin:0 0 10px;
+  }
+  h1{
+    font-family:var(--serif);font-weight:400;font-size:38px;line-height:1.05;
+    margin:0 0 10px;letter-spacing:-.015em;
+  }
+  .resumo{margin:0;color:var(--tinta-media);font-size:15px;max-width:56ch;}
+
+  /* ---------- Alternador ---------- */
+  .alternador{display:flex;border:1px solid var(--linha-forte);background:var(--superficie);margin-bottom:28px;}
+  .alternador button{
+    flex:1;appearance:none;border:0;background:transparent;padding:13px 8px;cursor:pointer;
+    font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--tinta-media);border-right:1px solid var(--linha);
+  }
+  .alternador button:last-child{border-right:0;}
+  .alternador button[aria-selected="true"]{background:var(--ardosia);color:#fff;}
+
+  /* ---------- Blocos ---------- */
+  .painel[hidden]{display:none;}
+  .bloco{
+    background:var(--superficie);border:1px solid var(--linha);
+    padding:22px 20px;margin-bottom:18px;
+  }
+  .bloco[data-estado="travado"]{opacity:.45;pointer-events:none;}
+  .etapa{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--tinta-media);margin:0 0 4px;
+  }
+  h2{font-family:var(--serif);font-weight:400;font-size:21px;margin:0 0 14px;letter-spacing:-.01em;}
+  .nota{font-size:13.5px;color:var(--tinta-media);margin:8px 0 0;}
+  .nota strong{color:var(--tinta);font-weight:600;}
+
+  label{display:block;font-size:13px;font-weight:600;margin:14px 0 5px;}
+  input[type=password],input[type=text],textarea{
+    width:100%;font-family:var(--sans);font-size:16px;color:var(--tinta);
+    background:#fff;border:1px solid var(--linha-forte);border-radius:0;padding:11px 12px;
+  }
+  textarea{font-family:var(--mono);font-size:13.5px;line-height:1.6;min-height:200px;resize:vertical;}
+  input:focus,textarea:focus,button:focus-visible,.arquivo:focus-within{
+    outline:2px solid var(--lacre);outline-offset:1px;
+  }
+  input.codigo{
+    font-family:var(--mono);font-size:26px;letter-spacing:.34em;text-align:center;padding:12px 0 12px 12px;
+  }
+
+  .acao{
+    appearance:none;border:1px solid var(--tinta);background:var(--tinta);color:#fff;
+    font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    padding:13px 20px;cursor:pointer;width:100%;margin-top:16px;
+  }
+  .acao:hover:not(:disabled){background:var(--lacre);border-color:var(--lacre);}
+  .acao:disabled{opacity:.35;cursor:not-allowed;}
+  .acao.secundaria{background:transparent;color:var(--tinta);border-color:var(--linha-forte);}
+  .acao.secundaria:hover{background:var(--papel);color:var(--tinta);border-color:var(--tinta);}
+
+  .arquivo{
+    border:1px dashed var(--linha-forte);background:var(--papel);padding:22px 16px;text-align:center;
+    cursor:pointer;display:block;font-size:14px;color:var(--tinta-media);
+  }
+  .arquivo:hover,.arquivo.sobre{border-color:var(--lacre);color:var(--tinta);}
+  .arquivo input{position:absolute;width:1px;height:1px;opacity:0;}
+  .arquivo b{display:block;color:var(--tinta);font-family:var(--mono);font-size:13px;margin-top:6px;word-break:break-all;}
+
+  .ou{display:flex;align-items:center;gap:12px;margin:20px 0 6px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--tinta-media);}
+  .ou::before,.ou::after{content:'';flex:1;height:1px;background:var(--linha);}
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+  .confirma{display:flex;gap:10px;align-items:flex-start;margin-top:14px;
+    font-size:13px;color:#6B2626;background:#F7EEEE;border-left:3px solid var(--lacre);padding:12px 13px;}
+  .confirma input{margin:2px 0 0;flex:0 0 auto;width:17px;height:17px;accent-color:var(--lacre);}
+  .confirma label{margin:0;font-weight:400;}
+  .estado-repo{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--tinta-media);
+    border-top:1px solid var(--linha);margin-top:16px;padding-top:12px;}
+  .estado-repo b{color:var(--tinta);}
+  @media (max-width:480px){
+    .grade{grid-template-columns:1fr;}
+    .alternador button{letter-spacing:.04em;padding:13px 4px;}
+  }
+
+  .indicadores{display:flex;flex-wrap:wrap;gap:0 22px;border-top:1px solid var(--linha);
+    border-bottom:1px solid var(--linha);padding:11px 0;margin:14px 0 0;}
+  .indicadores div{font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--tinta-media);}
+  .indicadores b{display:block;font-size:19px;letter-spacing:0;color:var(--tinta);
+    font-family:var(--serif);font-weight:400;margin-top:2px;}
+  .indicadores div[data-alerta] b{color:var(--lacre);}
+  .conferencia{border-left:3px solid var(--alerta);background:#F8F2E4;padding:13px 14px;
+    margin-top:14px;font-size:13.5px;color:#6B4700;}
+  .conferencia ul{margin:8px 0 0;padding-left:18px;}
+  .conferencia li{margin-bottom:5px;}
+  .conferencia[hidden]{display:none;}
+
+  /* ---------- Assinatura: o lacre ---------- */
+  .lacre{display:flex;align-items:center;gap:16px;margin:18px 0 2px;}
+  .lacre svg{flex:0 0 auto;display:block;}
+  .anel-base{fill:none;stroke:var(--linha);stroke-width:5;}
+  .anel-vivo{fill:none;stroke:var(--lacre);stroke-width:5;stroke-linecap:butt;
+    transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .2s linear;}
+  .lacre-nucleo{fill:var(--lacre);}
+  .lacre-marca{font-family:var(--serif);font-size:19px;fill:#fff;text-anchor:middle;dominant-baseline:central;}
+  .lacre-texto{font-size:13px;color:var(--tinta-media);line-height:1.45;}
+  .lacre-texto b{display:block;color:var(--tinta);font-family:var(--mono);font-size:12px;
+    letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;}
+  @media (prefers-reduced-motion:reduce){.anel-vivo{transition:none;}}
+
+  /* ---------- Segredo ---------- */
+  .segredo{
+    font-family:var(--mono);font-size:15px;letter-spacing:.08em;word-break:break-all;
+    background:var(--papel);border-left:3px solid var(--lacre);padding:13px 14px;margin:12px 0 0;
+    -webkit-user-select:all;user-select:all;
+  }
+
+  /* ---------- Mensagens ---------- */
+  .msg{font-size:13.5px;padding:11px 13px;margin-top:14px;border-left:3px solid;display:none;}
+  .msg[data-visivel]{display:block;}
+  .msg[data-tipo="erro"]{border-color:var(--lacre);background:#F7EEEE;color:#6B2626;}
+  .msg[data-tipo="ok"]{border-color:var(--ok);background:#EDF3EE;color:#234C31;}
+  .msg[data-tipo="aviso"]{border-color:var(--alerta);background:#F8F2E4;color:#6B4700;}
+
+  .medidor{height:3px;background:var(--linha);margin-top:8px;}
+  .medidor i{display:block;height:100%;width:0;background:var(--lacre);transition:width .2s;}
+  .medidor-rotulo{font-family:var(--mono);font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--tinta-media);margin-top:5px;}
+
+  footer{border-top:1px solid var(--linha-forte);margin-top:34px;padding-top:20px;
+    font-size:12.5px;color:var(--tinta-media);}
+  footer h3{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--tinta);margin:0 0 8px;}
+  footer ul{margin:0;padding-left:18px;}
+  footer li{margin-bottom:6px;}
+
+  @media (max-width:480px){
+    h1{font-size:30px;}
+    .folha{padding:24px 16px 56px;}
+    .bloco{padding:18px 15px;}
+  }
+</style>
+</head>
+<body>
+<div class="folha">
+
+  <header>
+    <p class="sobrescrito">Arquivo único · offline · sem servidor</p>
+    <h1>Cofre local</h1>
+    <p class="resumo">Guarda conteúdo cifrado em AES-256-GCM num arquivo que fica só com você. A senha-mestra abre; o código de 6 dígitos do seu autenticador confirma.</p>
+  </header>
+
+  <div class="alternador" role="tablist">
+    <button role="tab" id="aba-abrir" aria-selected="true" aria-controls="painel-abrir">Abrir cofre</button>
+    <button role="tab" id="aba-criar" aria-selected="false" aria-controls="painel-criar">Criar cofre</button>
+    <button role="tab" id="aba-github" aria-selected="false" aria-controls="painel-github">GitHub</button>
+  </div>
+
+  <!-- ================= ABRIR ================= -->
+  <section class="painel" id="painel-abrir" role="tabpanel" aria-labelledby="aba-abrir">
+
+    <div class="bloco">
+      <p class="etapa">Passo 1</p>
+      <h2>Carregar o arquivo</h2>
+      <label class="arquivo" id="area-solta">
+        Toque para escolher o arquivo do cofre, ou arraste até aqui
+        <b id="nome-arquivo">nenhum arquivo carregado</b>
+        <input type="file" id="entrada-arquivo" accept=".json,.cofre,application/json">
+      </label>
+      <div class="msg" id="msg-arquivo"></div>
+
+      <p class="ou">ou</p>
+      <button class="acao secundaria" id="btn-puxar">Puxar do GitHub</button>
+      <p class="nota">Usa o repositório configurado na aba GitHub.</p>
+      <div class="msg" id="msg-puxar"></div>
+    </div>
+
+    <div class="bloco" id="bloco-credenciais" data-estado="travado">
+      <p class="etapa">Passo 2</p>
+      <h2>Senha-mestra e código</h2>
+
+      <label for="senha-abrir">Senha-mestra</label>
+      <input type="password" id="senha-abrir" autocomplete="off" spellcheck="false">
+
+      <label for="codigo-abrir">Código do autenticador</label>
+      <input type="text" id="codigo-abrir" class="codigo" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" placeholder="000000" spellcheck="false">
+
+      <div class="lacre">
+        <svg width="74" height="74" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="anel-base" cx="50" cy="50" r="44"></circle>
+          <circle class="anel-vivo" id="anel-abrir" cx="50" cy="50" r="44"></circle>
+          <circle class="lacre-nucleo" cx="50" cy="50" r="31"></circle>
+          <text class="lacre-marca" x="50" y="50">BEN</text>
+        </svg>
+        <div class="lacre-texto">
+          <b>Janela atual</b>
+          <span id="restante-abrir">—</span> até o código virar. Se faltar pouco, espere o próximo.
+        </div>
+      </div>
+
+      <button class="acao" id="btn-abrir">Abrir cofre</button>
+      <div class="msg" id="msg-abrir"></div>
+    </div>
+
+    <div class="bloco" id="bloco-conteudo" hidden>
+      <p class="etapa">Passo 3</p>
+      <h2>Conteúdo</h2>
+      <textarea id="texto-aberto" spellcheck="false"></textarea>
+
+      <div class="indicadores" id="indicadores" hidden>
+        <div>Caracteres<b id="ind-tamanho">—</b></div>
+        <div>Registros<b id="ind-registros">—</b></div>
+        <div>Combinados<b id="ind-combinados">—</b></div>
+        <div>Seções<b id="ind-secoes">—</b></div>
+      </div>
+
+      <div class="conferencia" id="conferencia" hidden></div>
+
+      <button class="acao secundaria" id="btn-hoje">Inserir registro de hoje</button>
+      <p class="nota">Edite à vontade. Para manter as alterações, gere uma versão nova — o arquivo antigo continua válido com a mesma senha e o mesmo autenticador.</p>
+      <button class="acao" id="btn-regravar">Salvar versão nova</button>
+      <button class="acao secundaria" id="btn-enviar">Enviar ao GitHub</button>
+      <button class="acao secundaria" id="btn-fechar">Fechar e limpar a tela</button>
+      <div class="msg" id="msg-regravar"></div>
+    </div>
+
+  </section>
+
+  <!-- ================= CRIAR ================= -->
+  <section class="painel" id="painel-criar" role="tabpanel" aria-labelledby="aba-criar" hidden>
+
+    <div class="bloco">
+      <p class="etapa">Passo 1</p>
+      <h2>Definir a senha-mestra</h2>
+      <p class="nota">É ela que faz o trabalho criptográfico. Use uma frase longa, de preferência 5 palavras ou mais. <strong>Não existe recuperação:</strong> senha perdida é conteúdo perdido.</p>
+
+      <label for="senha-criar">Senha-mestra</label>
+      <input type="password" id="senha-criar" autocomplete="new-password" spellcheck="false">
+      <div class="medidor"><i id="barra-forca"></i></div>
+      <p class="medidor-rotulo" id="rotulo-forca">aguardando</p>
+
+      <label for="senha-repetir">Repita a senha-mestra</label>
+      <input type="password" id="senha-repetir" autocomplete="new-password" spellcheck="false">
+      <div class="msg" id="msg-senha"></div>
+    </div>
+
+    <div class="bloco">
+      <p class="etapa">Passo 2</p>
+      <h2>Escrever o conteúdo</h2>
+      <textarea id="texto-novo" spellcheck="false" placeholder="[conteúdo a proteger]"></textarea>
+      <p class="nota">Texto puro. Para anexos, cole o conteúdo transcrito — o cofre não guarda binários.</p>
+    </div>
+
+    <div class="bloco">
+      <p class="etapa">Passo 3</p>
+      <h2>Cadastrar o autenticador</h2>
+      <p class="nota">Gere o segredo e cadastre-o no seu app (Google Authenticator, Authy, 1Password, Bitwarden) usando a opção de <strong>digitar a chave manualmente</strong>.</p>
+
+      <button class="acao secundaria" id="btn-gerar-segredo">Gerar segredo</button>
+
+      <div id="area-segredo" hidden>
+        <label>Chave para digitar no app</label>
+        <p class="segredo" id="texto-segredo"></p>
+        <p class="nota">Tipo: baseado em tempo (TOTP) · 6 dígitos · 30 segundos · SHA-1. Nome sugerido: <strong>Cofre local</strong>.</p>
+
+        <label for="codigo-conferir">Confirme digitando o código que o app mostra agora</label>
+        <input type="text" id="codigo-conferir" class="codigo" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" placeholder="000000" spellcheck="false">
+
+        <div class="lacre">
+          <svg width="74" height="74" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="anel-base" cx="50" cy="50" r="44"></circle>
+            <circle class="anel-vivo" id="anel-criar" cx="50" cy="50" r="44"></circle>
+            <circle class="lacre-nucleo" cx="50" cy="50" r="31"></circle>
+            <text class="lacre-marca" x="50" y="50">BEN</text>
+          </svg>
+          <div class="lacre-texto">
+            <b>Janela atual</b>
+            <span id="restante-criar">—</span> até o código virar.
+          </div>
+        </div>
+
+        <button class="acao secundaria" id="btn-conferir">Conferir código</button>
+        <div class="msg" id="msg-conferir"></div>
+      </div>
+    </div>
+
+    <div class="bloco" id="bloco-gerar" data-estado="travado">
+      <p class="etapa">Passo 4</p>
+      <h2>Gerar o arquivo</h2>
+      <p class="nota">O arquivo sai cifrado. Guarde-o onde quiser: nuvem, pendrive, e-mail para você mesmo. Sem a senha-mestra ele não diz nada.</p>
+      <button class="acao" id="btn-criar">Baixar cofre</button>
+      <button class="acao secundaria" id="btn-criar-github">Baixar e enviar ao GitHub</button>
+      <div class="msg" id="msg-criar"></div>
+    </div>
+
+  </section>
+
+  <!-- ================= GITHUB ================= -->
+  <section class="painel" id="painel-github" role="tabpanel" aria-labelledby="aba-github" hidden>
+
+    <div class="bloco">
+      <p class="etapa">Conexão</p>
+      <h2>Repositório do cofre</h2>
+      <p class="nota">Aponte para um repositório <strong>privado</strong>, separado de qualquer coisa publicada. O arquivo vai cifrado, mas o histórico do git é permanente — o que entra ali não muda.</p>
+
+      <label for="gh-repo">Repositório</label>
+      <input type="text" id="gh-repo" placeholder="usuario/nome-do-repo" spellcheck="false" autocapitalize="off">
+
+      <div class="grade">
+        <div>
+          <label for="gh-caminho">Caminho do arquivo</label>
+          <input type="text" id="gh-caminho" value="cofre.json" spellcheck="false" autocapitalize="off">
+        </div>
+        <div>
+          <label for="gh-ramo">Ramo</label>
+          <input type="text" id="gh-ramo" value="main" spellcheck="false" autocapitalize="off">
+        </div>
+      </div>
+
+      <label for="gh-token">Token de acesso</label>
+      <input type="password" id="gh-token" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+      <p class="nota">Token fine-grained com permissão <strong>Contents: Read and write</strong> restrita a este repositório. Fica só na memória desta aba: não é gravado no cofre, nem no navegador.</p>
+
+      <button class="acao secundaria" id="btn-testar">Testar conexão</button>
+      <div class="msg" id="msg-github"></div>
+      <p class="estado-repo" id="estado-repo" hidden></p>
+    </div>
+
+  </section>
+
+  <footer>
+    <h3>O que esta ferramenta faz e o que não faz</h3>
+    <ul>
+      <li>O conteúdo é cifrado com AES-256-GCM. A chave vem da sua senha-mestra por PBKDF2-SHA256, 600.000 iterações. Nada sai do seu aparelho — não há requisição de rede em lugar nenhum destas abas.</li>
+      <li>O GCM é autenticado: se alguém alterar um byte do arquivo, a abertura falha em vez de devolver lixo.</li>
+      <li>O código de 6 dígitos é uma barreira operacional, não matemática. O segredo do autenticador fica cifrado sob a mesma senha-mestra, então quem tiver a senha e souber programar consegue extrair o segredo.</li>
+      <li>Para segundo fator com peso criptográfico de verdade, o caminho é dividir a chave: metade da senha, metade num arquivo-chave guardado em outro dispositivo.</li>
+      <li>Não há recuperação de senha. Se você usar o GitHub, o repositório passa a ser a cópia de referência e cada envio vira uma versão restaurável pelo histórico.</li>
+      <li>Com o GitHub ligado, as únicas requisições de rede vão para api.github.com, com o token que você digitar. O token não é gravado em lugar nenhum e some ao recarregar a página.</li>
+      <li>Repositório do cofre deve ser privado e separado do repositório onde a ferramenta estiver publicada. Git não esquece: o que entra no histórico fica.</li>
+    </ul>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ============ Utilitários ============ */
+  const $ = (id) => document.getElementById(id);
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const ITERACOES = 600000;
+  const PERIODO = 30;
+  const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+  function b64(u8){ let s=''; for(const b of u8) s += String.fromCharCode(b); return btoa(s); }
+  function ub64(s){ const bin = atob(s); const u8 = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i); return u8; }
+
+  function base32Encode(bytes){
+    let bits=0, valor=0, saida='';
+    for(const b of bytes){
+      valor=(valor<<8)|b; bits+=8;
+      while(bits>=5){ saida+=B32[(valor>>>(bits-5))&31]; bits-=5; }
+    }
+    if(bits>0) saida+=B32[(valor<<(5-bits))&31];
+    return saida;
+  }
+  function base32Decode(txt){
+    const limpo = txt.toUpperCase().replace(/[^A-Z2-7]/g,'');
+    let bits=0, valor=0; const saida=[];
+    for(const c of limpo){
+      const i = B32.indexOf(c); if(i<0) continue;
+      valor=(valor<<5)|i; bits+=5;
+      if(bits>=8){ saida.push((valor>>>(bits-8))&255); bits-=8; }
+    }
+    return new Uint8Array(saida);
+  }
+  function grupos(txt){ return (txt.match(/.{1,4}/g)||[]).join(' '); }
+
+  function mostrar(el, tipo, texto){
+    el.dataset.tipo = tipo; el.textContent = texto; el.dataset.visivel = '1';
+  }
+  function limparMsg(el){ delete el.dataset.visivel; el.textContent=''; }
+
+  if(!window.crypto || !crypto.subtle){
+    document.body.innerHTML =
+      '<div class="folha"><h1>Criptografia indisponível</h1><p class="resumo">Este navegador não expõe a WebCrypto. ' +
+      'Abra o arquivo em Chrome, Safari, Firefox ou Edge atualizados, direto do disco.</p></div>';
+    return;
+  }
+
+  /* ============ Criptografia ============ */
+  async function derivarChave(senha, sal){
+    const base = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name:'PBKDF2', salt: sal, iterations: ITERACOES, hash:'SHA-256' },
+      base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+  }
+  async function cifrar(chave, texto){
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, chave, enc.encode(texto)));
+    return { iv: b64(iv), ct: b64(ct) };
+  }
+  async function decifrar(chave, blob){
+    const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: ub64(blob.iv)}, chave, ub64(blob.ct));
+    return dec.decode(pt);
+  }
+
+  /* ============ TOTP (RFC 6238) ============ */
+  async function totp(segredoBytes, contador){
+    const chave = await crypto.subtle.importKey('raw', segredoBytes, {name:'HMAC', hash:'SHA-1'}, false, ['sign']);
+    const buf = new ArrayBuffer(8); const dv = new DataView(buf);
+    dv.setUint32(0, Math.floor(contador / 0x100000000));
+    dv.setUint32(4, contador >>> 0);
+    const sig = new Uint8Array(await crypto.subtle.sign('HMAC', chave, buf));
+    const off = sig[19] & 0x0f;
+    const num = ((sig[off] & 0x7f) << 24) | (sig[off+1] << 16) | (sig[off+2] << 8) | sig[off+3];
+    return String(num % 1000000).padStart(6, '0');
+  }
+  // Aceita a janela atual e uma para cada lado, cobrindo relógio fora de sincronia.
+  async function codigoConfere(segredoBytes, digitado){
+    const alvo = String(digitado).replace(/\D/g,'');
+    if(alvo.length !== 6) return false;
+    const agora = Math.floor(Date.now()/1000/PERIODO);
+    for(const desvio of [0,-1,1]){
+      if(await totp(segredoBytes, agora + desvio) === alvo) return true;
+    }
+    return false;
+  }
+
+  /* ============ Lacre: contagem da janela ============ */
+  const CIRC = 2 * Math.PI * 44;
+  const aneis = [
+    { anel: $('anel-abrir'), texto: $('restante-abrir') },
+    { anel: $('anel-criar'), texto: $('restante-criar') }
+  ];
+  aneis.forEach(a => { a.anel.style.strokeDasharray = CIRC; });
+  function pulsar(){
+    const decorrido = (Date.now()/1000) % PERIODO;
+    const restante = PERIODO - decorrido;
+    const fracao = restante / PERIODO;
+    aneis.forEach(a => {
+      a.anel.style.strokeDashoffset = CIRC * (1 - fracao);
+      a.texto.textContent = Math.ceil(restante) + ' s';
+    });
+  }
+  pulsar();
+  setInterval(pulsar, 200);
+
+  /* ============ Alternador de abas ============ */
+  const abas = [
+    { botao: $('aba-abrir'),  painel: $('painel-abrir')  },
+    { botao: $('aba-criar'),  painel: $('painel-criar')  },
+    { botao: $('aba-github'), painel: $('painel-github') }
+  ];
+  abas.forEach(({botao}) => botao.addEventListener('click', () => {
+    abas.forEach(a => {
+      const ativa = a.botao === botao;
+      a.botao.setAttribute('aria-selected', String(ativa));
+      a.painel.hidden = !ativa;
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }));
+
+  /* ============ Força da senha ============ */
+  function forca(s){
+    if(!s) return { pct:0, rotulo:'aguardando' };
+    let pontos = Math.min(s.length * 4, 55);
+    if(/[a-z]/.test(s) && /[A-Z]/.test(s)) pontos += 10;
+    if(/\d/.test(s)) pontos += 8;
+    if(/[^\w\s]/.test(s)) pontos += 12;
+    if((s.trim().split(/\s+/).length) >= 4) pontos += 15;
+    pontos = Math.min(pontos, 100);
+    let rotulo = 'fraca';
+    if(pontos >= 45) rotulo = 'razoável';
+    if(pontos >= 68) rotulo = 'boa';
+    if(pontos >= 85) rotulo = 'forte';
+    return { pct: pontos, rotulo };
+  }
+  $('senha-criar').addEventListener('input', (e) => {
+    const f = forca(e.target.value);
+    $('barra-forca').style.width = f.pct + '%';
+    $('rotulo-forca').textContent = f.rotulo;
+  });
+
+  /* ============ Criar ============ */
+  let segredoNovo = null;      // Uint8Array
+  let enrolamentoOk = false;
+
+  $('btn-gerar-segredo').addEventListener('click', () => {
+    segredoNovo = crypto.getRandomValues(new Uint8Array(20));
+    enrolamentoOk = false;
+    $('texto-segredo').textContent = grupos(base32Encode(segredoNovo));
+    $('area-segredo').hidden = false;
+    $('bloco-gerar').dataset.estado = 'travado';
+    limparMsg($('msg-conferir'));
+    $('codigo-conferir').value = '';
+    $('btn-gerar-segredo').textContent = 'Gerar outro segredo';
+  });
+
+  $('btn-conferir').addEventListener('click', async () => {
+    const alvo = $('msg-conferir');
+    if(!segredoNovo){ mostrar(alvo,'erro','Gere o segredo primeiro.'); return; }
+    if(await codigoConfere(segredoNovo, $('codigo-conferir').value)){
+      enrolamentoOk = true;
+      delete $('bloco-gerar').dataset.estado;
+      mostrar(alvo,'ok','Autenticador cadastrado. Pode gerar o arquivo.');
+    } else {
+      enrolamentoOk = false;
+      $('bloco-gerar').dataset.estado = 'travado';
+      mostrar(alvo,'erro','Código não confere. Verifique se a chave foi digitada inteira no app e se o relógio do aparelho está automático.');
+    }
+  });
+
+  function baixar(nome, texto){
+    const url = URL.createObjectURL(new Blob([texto], {type:'application/json'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+  function carimbo(){
+    const d = new Date(), p = (n) => String(n).padStart(2,'0');
+    return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  }
+
+  async function montarCofre(senha, conteudo, segredoBytes){
+    const sal = crypto.getRandomValues(new Uint8Array(16));
+    const chave = await derivarChave(senha, sal);
+    return {
+      formato: 'cofre-local/v1',
+      criadoEm: new Date().toISOString(),
+      kdf: { nome:'PBKDF2-SHA256', iteracoes: ITERACOES, sal: b64(sal) },
+      cifra: 'AES-256-GCM',
+      totp: { digitos:6, periodo:PERIODO, algoritmo:'SHA-1', segredo: await cifrar(chave, base32Encode(segredoBytes)) },
+      conteudo: await cifrar(chave, conteudo)
+    };
+  }
+
+  $('btn-criar').addEventListener('click', async () => {
+    const alvo = $('msg-criar');
+    const senha = $('senha-criar').value;
+    const repetida = $('senha-repetir').value;
+    limparMsg($('msg-senha'));
+
+    if(senha.length < 10){ mostrar($('msg-senha'),'erro','A senha-mestra precisa de pelo menos 10 caracteres.'); return; }
+    if(senha !== repetida){ mostrar($('msg-senha'),'erro','As duas senhas não são iguais.'); return; }
+    if(!enrolamentoOk || !segredoNovo){ mostrar(alvo,'erro','Confirme o código do autenticador antes de gerar o arquivo.'); return; }
+
+    const conteudo = $('texto-novo').value;
+    if(!conteudo.trim()){ mostrar(alvo,'aviso','O conteúdo está vazio. Escreva algo no passo 2.'); return; }
+
+    const botao = $('btn-criar');
+    botao.disabled = true; botao.textContent = 'Cifrando…';
+    try{
+      const cofre = await montarCofre(senha, conteudo, segredoNovo);
+      baixar(`cofre-${carimbo()}.json`, JSON.stringify(cofre, null, 2));
+      mostrar(alvo,'ok','Cofre gerado e baixado. Guarde o arquivo e confirme que o autenticador continua no seu aparelho antes de apagar esta aba.');
+    }catch(e){
+      mostrar(alvo,'erro','Não foi possível cifrar: ' + e.message);
+    }finally{
+      botao.disabled = false; botao.textContent = 'Baixar cofre';
+    }
+  });
+
+  /* ============ Abrir ============ */
+  let cofreCarregado = null;
+  let segredoAberto = null;
+
+  function receberArquivo(arquivo){
+    const alvo = $('msg-arquivo');
+    limparMsg(alvo);
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      try{
+        const dados = JSON.parse(leitor.result);
+        if(!dados.kdf || !dados.conteudo || !dados.totp) throw new Error('estrutura');
+        cofreCarregado = dados;
+        $('nome-arquivo').textContent = arquivo.name;
+        delete $('bloco-credenciais').dataset.estado;
+        mostrar(alvo,'ok','Arquivo reconhecido. Criado em ' +
+          new Date(dados.criadoEm).toLocaleString('pt-BR') + '.');
+      }catch(e){
+        cofreCarregado = null;
+        $('bloco-credenciais').dataset.estado = 'travado';
+        $('nome-arquivo').textContent = 'nenhum arquivo carregado';
+        mostrar(alvo,'erro','Este arquivo não é um cofre válido.');
+      }
+    };
+    leitor.onerror = () => mostrar(alvo,'erro','Não foi possível ler o arquivo.');
+    leitor.readAsText(arquivo);
+  }
+
+  $('entrada-arquivo').addEventListener('change', (e) => {
+    if(e.target.files && e.target.files[0]) receberArquivo(e.target.files[0]);
+  });
+  const area = $('area-solta');
+  ['dragenter','dragover'].forEach(ev => area.addEventListener(ev, (e) => {
+    e.preventDefault(); area.classList.add('sobre');
+  }));
+  ['dragleave','drop'].forEach(ev => area.addEventListener(ev, (e) => {
+    e.preventDefault(); area.classList.remove('sobre');
+  }));
+  area.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) receberArquivo(f);
+  });
+
+  $('btn-abrir').addEventListener('click', async () => {
+    const alvo = $('msg-abrir');
+    limparMsg(alvo);
+    if(!cofreCarregado){ mostrar(alvo,'erro','Carregue o arquivo do cofre primeiro.'); return; }
+
+    const senha = $('senha-abrir').value;
+    if(!senha){ mostrar(alvo,'erro','Digite a senha-mestra.'); return; }
+
+    const botao = $('btn-abrir');
+    botao.disabled = true; botao.textContent = 'Verificando…';
+    try{
+      const sal = ub64(cofreCarregado.kdf.sal);
+      const chave = await derivarChave(senha, sal);
+
+      let segredoB32;
+      try{
+        segredoB32 = await decifrar(chave, cofreCarregado.totp.segredo);
+      }catch(e){
+        mostrar(alvo,'erro','Senha-mestra incorreta.');
+        return;
+      }
+
+      const segredo = base32Decode(segredoB32);
+      if(!(await codigoConfere(segredo, $('codigo-abrir').value))){
+        mostrar(alvo,'erro','Senha correta, mas o código não confere. Pegue o código atual no autenticador e tente de novo.');
+        return;
+      }
+
+      const conteudo = await decifrar(chave, cofreCarregado.conteudo);
+      segredoAberto = segredo;
+      $('texto-aberto').value = conteudo;
+      textoBase = conteudo;
+      conferenciaAceita = false;
+      $('conferencia').hidden = true;
+      atualizarIndicadores();
+      $('bloco-conteudo').hidden = false;
+      $('codigo-abrir').value = '';
+      mostrar(alvo,'ok','Cofre aberto.');
+      $('bloco-conteudo').scrollIntoView({ behavior:'smooth', block:'start' });
+    }catch(e){
+      mostrar(alvo,'erro','Falha ao abrir: ' + e.message);
+    }finally{
+      botao.disabled = false; botao.textContent = 'Abrir cofre';
+    }
+  });
+
+  $('btn-regravar').addEventListener('click', async () => {
+    const alvo = $('msg-regravar');
+    limparMsg(alvo);
+    const senha = $('senha-abrir').value;
+    if(!senha || !segredoAberto){ mostrar(alvo,'erro','Abra o cofre antes de salvar.'); return; }
+    if(!portao()) return;
+
+    const botao = $('btn-regravar');
+    botao.disabled = true; botao.textContent = 'Cifrando…';
+    try{
+      const cofre = await montarCofre(senha, $('texto-aberto').value, segredoAberto);
+      baixar(`cofre-${carimbo()}.json`, JSON.stringify(cofre, null, 2));
+      mostrar(alvo,'ok','Versão nova baixada. Mesma senha, mesmo autenticador.');
+    }catch(e){
+      mostrar(alvo,'erro','Não foi possível salvar: ' + e.message);
+    }finally{
+      botao.disabled = false; botao.textContent = 'Salvar versão nova';
+    }
+  });
+
+  $('btn-fechar').addEventListener('click', () => {
+    $('texto-aberto').value = '';
+    $('senha-abrir').value = '';
+    $('codigo-abrir').value = '';
+    $('gh-token').value = '';
+    textoBase = '';
+    conferenciaAceita = false;
+    $('conferencia').hidden = true;
+    $('indicadores').hidden = true;
+    segredoAberto = null;
+    $('bloco-conteudo').hidden = true;
+    limparMsg($('msg-abrir'));
+    limparMsg($('msg-regravar'));
+    window.scrollTo({ top:0, behavior:'smooth' });
+  });
+
+  /* ============ Caderno: estrutura e conferência ============ */
+  let textoBase = '';
+  let conferenciaAceita = false;
+
+  function ehCaderno(t){ return /^#\s*CADERNO/m.test(t) || /^##\s+0\.\s*PROTOCOLO/m.test(t); }
+
+  function analisar(t){
+    const secoes = new Set((t.match(/^##\s+\d\./gm) || []).map(s => s.match(/\d/)[0]));
+    const registros = (t.match(/^###\s+\[?\d{4}-\d{2}-\d{2}\]?/gm) || []).length;
+    let combinados = 0;
+    const depois = t.split(/^##\s+5\./m)[1];
+    if(depois) combinados = ((depois.split(/^##\s+/m)[0]).match(/^\|\s*\[?\d{4}-\d{2}-\d{2}/gm) || []).length;
+    return { caracteres: t.length, registros, combinados, secoes };
+  }
+
+  function atualizarIndicadores(){
+    const t = $('texto-aberto').value;
+    const a = analisar(t);
+    $('indicadores').hidden = false;
+    $('ind-tamanho').textContent = a.caracteres.toLocaleString('pt-BR');
+    $('ind-registros').textContent = a.registros;
+    $('ind-combinados').textContent = a.combinados;
+    $('ind-secoes').textContent = ehCaderno(t) ? a.secoes.size + ' de 8' : '—';
+    const alvo = $('ind-tamanho').parentNode;
+    if(textoBase && t.length < textoBase.length * 0.6) alvo.dataset.alerta = '1';
+    else delete alvo.dataset.alerta;
+  }
+
+  function conferir(){
+    const novo = $('texto-aberto').value;
+    const avisos = [];
+    if(!novo.trim()){ avisos.push('O conteúdo está vazio.'); return avisos; }
+    if(!textoBase) return avisos;
+
+    const antes = textoBase.length, agora = novo.length;
+    if(agora < antes * 0.6){
+      avisos.push('O texto encolheu ' + Math.round((1 - agora/antes) * 100) + '% — de ' +
+        antes.toLocaleString('pt-BR') + ' para ' + agora.toLocaleString('pt-BR') +
+        ' caracteres. Colagem truncada?');
+    }
+    if(ehCaderno(textoBase)){
+      const a = analisar(textoBase), b = analisar(novo);
+      const perdidas = Array.from(a.secoes).filter(s => !b.secoes.has(s));
+      if(perdidas.length) avisos.push('Seções que sumiram: ' + perdidas.map(s => '§' + s).join(', ') + '.');
+      if(b.registros < a.registros) avisos.push('Registros datados: ' + a.registros + ' antes, ' + b.registros + ' agora.');
+      if(b.combinados < a.combinados) avisos.push('Combinados: ' + a.combinados + ' antes, ' + b.combinados + ' agora.');
+      if(!ehCaderno(novo)) avisos.push('O texto novo não tem mais o cabeçalho do caderno.');
+    }
+    return avisos;
+  }
+
+  function portao(){
+    const painel = $('conferencia');
+    if(conferenciaAceita){ painel.hidden = true; return true; }
+    const avisos = conferir();
+    if(!avisos.length){ painel.hidden = true; return true; }
+
+    painel.hidden = false;
+    painel.innerHTML = '<b>Confira antes de gravar</b><ul>' +
+      avisos.map(a => '<li>' + a + '</li>').join('') + '</ul>' +
+      '<p style="margin:10px 0 0"><label style="font-weight:400;display:flex;gap:9px;align-items:flex-start">' +
+      '<input type="checkbox" id="conf-aceita" style="width:17px;height:17px;margin:2px 0 0;accent-color:var(--lacre)">' +
+      '<span>Verifiquei. Pode gravar assim mesmo.</span></label></p>';
+    document.getElementById('conf-aceita').addEventListener('change', (e) => {
+      conferenciaAceita = e.target.checked;
+    });
+    painel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    return false;
+  }
+
+  $('texto-aberto').addEventListener('input', () => {
+    conferenciaAceita = false;
+    $('conferencia').hidden = true;
+    atualizarIndicadores();
+  });
+
+  $('btn-hoje').addEventListener('click', () => {
+    const ta = $('texto-aberto');
+    const d = new Date(), p = (n) => String(n).padStart(2,'0');
+    const hoje = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+    if(ta.value.indexOf('### ' + hoje) !== -1){
+      mostrar($('msg-regravar'), 'aviso', 'Já existe um registro de hoje no caderno.');
+      return;
+    }
+    const bloco = '\n### ' + hoje + '\n**Trouxe:** \n**Sentiu:** \n**Ficou dito:** \n**Ficou pendente:** \n';
+    const cabecalho = ta.value.match(/^##\s+3\..*$/m);
+    if(cabecalho){
+      const pos = ta.value.indexOf(cabecalho[0]) + cabecalho[0].length;
+      ta.value = ta.value.slice(0, pos) + '\n' + bloco + ta.value.slice(pos);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = pos + bloco.length;
+    } else {
+      ta.value += bloco;
+      ta.focus();
+    }
+    conferenciaAceita = false;
+    $('conferencia').hidden = true;
+    atualizarIndicadores();
+  });
+
+  /* ============ GitHub ============ */
+  const API = 'https://api.github.com';
+  let repoPublico = null;   // null = desconhecido
+
+  function ghConfig(){
+    const repo = $('gh-repo').value.trim()
+      .replace(/^https?:\/\/(www\.)?github\.com\//i,'')
+      .replace(/\.git$/i,'').replace(/^\/+|\/+$/g,'');
+    return {
+      repo,
+      caminho: $('gh-caminho').value.trim().replace(/^\/+/,''),
+      ramo: $('gh-ramo').value.trim() || 'main',
+      token: $('gh-token').value.trim()
+    };
+  }
+  function ghValida(c, alvo){
+    if(!/^[\w.-]+\/[\w.-]+$/.test(c.repo)){
+      mostrar(alvo,'erro','Informe o repositório no formato usuario/nome-do-repo, na aba GitHub.'); return false;
+    }
+    if(!c.caminho){ mostrar(alvo,'erro','Informe o caminho do arquivo na aba GitHub.'); return false; }
+    if(!c.token){ mostrar(alvo,'erro','Informe o token de acesso na aba GitHub.'); return false; }
+    return true;
+  }
+  async function ghReq(url, token, metodo, corpo){
+    const cab = {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if(corpo) cab['Content-Type'] = 'application/json';
+    let r;
+    try{
+      r = await fetch(url, { method: metodo || 'GET', headers: cab, body: corpo ? JSON.stringify(corpo) : undefined });
+    }catch(e){
+      return { ok:false, status:0, dados:null, rede:true };
+    }
+    let dados = null;
+    try{ dados = await r.json(); }catch(e){}
+    return { ok:r.ok, status:r.status, dados };
+  }
+  function ghErro(r){
+    if(r.rede) return 'Sem resposta do GitHub. Se você abriu este arquivo direto do disco, o navegador pode estar bloqueando a chamada — publique a ferramenta no GitHub Pages e use pelo endereço https://...';
+    switch(r.status){
+      case 401: return 'Token inválido ou expirado.';
+      case 403: return 'Token sem permissão para este repositório, ou limite de requisições atingido. Confira se a permissão Contents está como Read and write.';
+      case 404: return 'Repositório, ramo ou caminho não encontrado — ou o token não alcança este repositório.';
+      case 409: return 'Conflito de versão no repositório. Puxe o arquivo de novo antes de enviar.';
+      case 422: return 'O GitHub recusou a gravação: a versão no repositório mudou desde a última leitura.';
+      default:  return 'GitHub respondeu ' + r.status + (r.dados && r.dados.message ? ' — ' + r.dados.message : '') + '.';
+    }
+  }
+  function urlConteudo(c){
+    return `${API}/repos/${c.repo}/contents/${encodeURI(c.caminho)}`;
+  }
+
+  $('btn-testar').addEventListener('click', async () => {
+    const alvo = $('msg-github'), painel = $('estado-repo');
+    limparMsg(alvo); painel.hidden = true;
+    const c = ghConfig();
+    if(!ghValida(c, alvo)) return;
+
+    const botao = $('btn-testar');
+    botao.disabled = true; botao.textContent = 'Consultando…';
+    try{
+      const repo = await ghReq(`${API}/repos/${c.repo}`, c.token);
+      if(!repo.ok){ mostrar(alvo,'erro', ghErro(repo)); return; }
+      repoPublico = repo.dados.private !== true;
+
+      const arq = await ghReq(`${urlConteudo(c)}?ref=${encodeURIComponent(c.ramo)}`, c.token);
+      const existe = arq.ok && arq.dados && arq.dados.sha;
+
+      painel.hidden = false;
+      painel.innerHTML =
+        'Repositório: <b>' + c.repo + '</b><br>' +
+        'Visibilidade: <b>' + (repoPublico ? 'público' : 'privado') + '</b><br>' +
+        'Ramo: <b>' + c.ramo + '</b><br>' +
+        'Arquivo: <b>' + (existe ? 'já existe (' + arq.dados.size + ' bytes)' : 'ainda não existe — será criado no primeiro envio') + '</b>';
+
+      if(repoPublico){
+        mostrar(alvo,'aviso','Conexão funcionando, mas este repositório é público. Qualquer pessoa poderá baixar o cofre cifrado e tentar quebrá-lo offline, sem limite de tentativas e para sempre.');
+      } else {
+        mostrar(alvo,'ok','Conexão funcionando. Repositório privado, permissão de escrita confirmada.');
+      }
+    }finally{
+      botao.disabled = false; botao.textContent = 'Testar conexão';
+    }
+  });
+
+  async function ghPuxar(){
+    const alvo = $('msg-puxar');
+    limparMsg(alvo);
+    const c = ghConfig();
+    if(!ghValida(c, alvo)){ abas[2].botao.click(); return; }
+
+    const botao = $('btn-puxar');
+    botao.disabled = true; botao.textContent = 'Baixando…';
+    try{
+      const r = await ghReq(`${urlConteudo(c)}?ref=${encodeURIComponent(c.ramo)}`, c.token);
+      if(!r.ok){ mostrar(alvo,'erro', ghErro(r)); return; }
+      if(!r.dados.content){ mostrar(alvo,'erro','O caminho aponta para uma pasta, não para um arquivo.'); return; }
+
+      const dados = JSON.parse(dec.decode(ub64(r.dados.content.replace(/\s/g,''))));
+      if(!dados.kdf || !dados.conteudo || !dados.totp) throw new Error('estrutura');
+
+      cofreCarregado = dados;
+      $('nome-arquivo').textContent = c.repo + ' · ' + c.caminho;
+      delete $('bloco-credenciais').dataset.estado;
+      mostrar(alvo,'ok','Cofre baixado do repositório. Criado em ' +
+        new Date(dados.criadoEm).toLocaleString('pt-BR') + '.');
+    }catch(e){
+      mostrar(alvo,'erro','O arquivo veio do GitHub, mas não é um cofre válido.');
+    }finally{
+      botao.disabled = false; botao.textContent = 'Puxar do GitHub';
+    }
+  }
+  $('btn-puxar').addEventListener('click', ghPuxar);
+
+  function pedirConfirmacaoPublico(alvo){
+    if(document.getElementById('gh-confirma')) return false;
+    const caixa = document.createElement('div');
+    caixa.className = 'confirma';
+    caixa.innerHTML =
+      '<input type="checkbox" id="gh-confirma">' +
+      '<label for="gh-confirma">Este repositório é <b>público</b>. O cofre cifrado ficará disponível para qualquer pessoa, ' +
+      'e o histórico do git guarda todas as versões para sempre. Marque para enviar assim mesmo.</label>';
+    alvo.parentNode.insertBefore(caixa, alvo.nextSibling);
+    return true;
+  }
+
+  async function ghEnviar(cofre, alvo, botao, rotulo){
+    const c = ghConfig();
+    if(!ghValida(c, alvo)){ abas[2].botao.click(); return; }
+
+    botao.disabled = true; botao.textContent = 'Enviando…';
+    try{
+      const repo = await ghReq(`${API}/repos/${c.repo}`, c.token);
+      if(!repo.ok){ mostrar(alvo,'erro', ghErro(repo)); return; }
+      repoPublico = repo.dados.private !== true;
+
+      const confirmado = document.getElementById('gh-confirma');
+      if(repoPublico && !(confirmado && confirmado.checked)){
+        pedirConfirmacaoPublico(alvo);
+        mostrar(alvo,'aviso','Repositório público. Confirme abaixo antes de enviar, ou troque para um repositório privado na aba GitHub.');
+        return;
+      }
+
+      const atual = await ghReq(`${urlConteudo(c)}?ref=${encodeURIComponent(c.ramo)}`, c.token);
+      const corpo = {
+        message: 'cofre: atualização ' + carimbo(),
+        content: b64(enc.encode(JSON.stringify(cofre, null, 2))),
+        branch: c.ramo
+      };
+      if(atual.ok && atual.dados && atual.dados.sha) corpo.sha = atual.dados.sha;
+
+      const r = await ghReq(urlConteudo(c), c.token, 'PUT', corpo);
+      if(!r.ok){ mostrar(alvo,'erro', ghErro(r)); return; }
+
+      const commit = r.dados && r.dados.commit ? r.dados.commit.sha.slice(0,7) : '';
+      mostrar(alvo,'ok','Enviado ao repositório' + (commit ? ' no commit ' + commit : '') + '.');
+    }finally{
+      botao.disabled = false; botao.textContent = rotulo;
+    }
+  }
+
+  $('btn-enviar').addEventListener('click', async () => {
+    const alvo = $('msg-regravar');
+    limparMsg(alvo);
+    const senha = $('senha-abrir').value;
+    if(!senha || !segredoAberto){ mostrar(alvo,'erro','Abra o cofre antes de enviar.'); return; }
+    if(!portao()) return;
+
+    const cofre = { ...cofreCarregado, conteudo: (await cifrar(await derivarChave(senha, ub64(cofreCarregado.kdf.sal)), $('texto-aberto').value)) };
+    ghEnviar(cofre, alvo, $('btn-enviar'), 'Enviar ao GitHub');
+  });
+
+  $('btn-criar-github').addEventListener('click', async () => {
+    const alvo = $('msg-criar');
+    const senha = $('senha-criar').value;
+    const repetida = $('senha-repetir').value;
+    limparMsg($('msg-senha'));
+
+    if(senha.length < 10){ mostrar($('msg-senha'),'erro','A senha-mestra precisa de pelo menos 10 caracteres.'); return; }
+    if(senha !== repetida){ mostrar($('msg-senha'),'erro','As duas senhas não são iguais.'); return; }
+    if(!enrolamentoOk || !segredoNovo){ mostrar(alvo,'erro','Confirme o código do autenticador antes de gerar o arquivo.'); return; }
+
+    const conteudo = $('texto-novo').value;
+    if(!conteudo.trim()){ mostrar(alvo,'aviso','O conteúdo está vazio. Escreva algo no passo 2.'); return; }
+
+    const botao = $('btn-criar-github');
+    botao.disabled = true; botao.textContent = 'Cifrando…';
+    try{
+      const cofre = await montarCofre(senha, conteudo, segredoNovo);
+      ghEnviar(cofre, alvo, botao, 'Baixar e enviar ao GitHub');
+    }catch(e){
+      mostrar(alvo,'erro','Não foi possível cifrar: ' + e.message);
+      botao.disabled = false; botao.textContent = 'Baixar e enviar ao GitHub';
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
